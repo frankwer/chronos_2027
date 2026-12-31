@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FRAWER // CHRONOS 2027</title>
+  <style>
+    :root {
+      --bg: #05070b;
+      --panel: rgba(11, 15, 23, 0.88);
+      --panel-inner: #06090f;
+      --border: #1d2738;
+      --text: #dce4f2;
+      --muted: #6e7f99;
+      --c-hi: #f2fbff;
+      --c-1: #00f0ff;   /* primary neon */
+      --c-2: #ff2a85;   /* secondary neon */
+      --c-3: #9d5cff;   /* mid accent */
+      --c-4: #b8ff00;   /* highlight spark */
+      --c-dim: #3d4d66;
+      --grid-color: rgba(0, 240, 255, 0.14);
+    }
+
+    /* Alternate phosphor themes */
+    [data-theme="matrix"] {
+      --c-hi: #e8ffe8;
+      --c-1: #00ff66;
+      --c-2: #00b84c;
+      --c-3: #39ff14;
+      --c-4: #ccff00;
+      --c-dim: #244f33;
+      --grid-color: rgba(0, 255, 102, 0.14);
+    }
+
+    [data-theme="amber"] {
+      --c-hi: #fff7e0;
+      --c-1: #ffb000;
+      --c-2: #ff4d00;
+      --c-3: #ff8800;
+      --c-4: #ffe666;
+      --c-dim: #5c4020;
+      --grid-color: rgba(255, 176, 0, 0.14);
+    }
+
+    [data-theme="crimson"] {
+      --c-hi: #fff0f4;
+      --c-1: #ff1e56;
+      --c-2: #ffac41;
+      --c-3: #c70039;
+      --c-4: #00f0ff;
+      --c-dim: #572536;
+      --grid-color: rgba(255, 30, 86, 0.15);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Cascadia Code", "Fira Code", "JetBrains Mono", Consolas, monospace;
+      padding: 1.25rem;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    /* Animated demoscene background canvas */
+    #bg-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    /* Subtle screen vignette */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      background: radial-gradient(circle at center, transparent 45%, rgba(0, 0, 0, 0.72) 100%);
+    }
+
+    .terminal {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      max-width: 780px;
+      background: var(--panel);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow:
+        0 30px 70px rgba(0, 0, 0, 0.8),
+        0 0 0 1px rgba(255, 255, 255, 0.03) inset,
+        0 0 38px color-mix(in srgb, var(--c-1) 14%, transparent);
+      overflow: hidden;
+      transition: box-shadow 0.4s ease;
+    }
+
+    /* Top animated neon hairline */
+    .terminal::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--c-1), var(--c-2), var(--c-4), transparent);
+      background-size: 200% 100%;
+      animation: border-flow 4s linear infinite;
+      z-index: 5;
+    }
+
+    @keyframes border-flow {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+
+    .titlebar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.7rem 1rem;
+      background: rgba(7, 10, 16, 0.92);
+      border-bottom: 1px solid var(--border);
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .title-left {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      min-width: 0;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .dot.red { background: #ff5f56; box-shadow: 0 0 6px #ff5f5688; }
+    .dot.yellow { background: #ffbd2e; box-shadow: 0 0 6px #ffbd2e88; }
+    .dot.green { background: #27c93f; box-shadow: 0 0 6px #27c93f88; }
+
+    .title-path {
+      margin-left: 0.4rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      flex-shrink: 0;
+    }
+
+    .ctrl-btn {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 0.68rem;
+      padding: 0.2rem 0.5rem;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .ctrl-btn:hover {
+      color: var(--c-1);
+      border-color: var(--c-1);
+      box-shadow: 0 0 10px color-mix(in srgb, var(--c-1) 25%, transparent);
+    }
+
+    .content {
+      padding: 1.75rem 1.75rem 1.4rem;
+    }
+
+    /* Experimental CRT ANSI Stage */
+    .ansi-stage {
+      position: relative;
+      padding: 1.35rem 1rem 1.2rem;
+      margin-bottom: 1.6rem;
+      background: var(--panel-inner);
+      border: 1px solid #192334;
+      border-radius: 8px;
+      overflow: hidden;
+      cursor: crosshair;
+      box-shadow: inset 0 0 35px rgba(0, 0, 0, 0.85);
+    }
+
+    /* Corner HUD brackets */
+    .ansi-stage::before {
+      content: "";
+      position: absolute;
+      inset: 6px;
+      pointer-events: none;
+      border-radius: 4px;
+      background:
+        linear-gradient(to right, var(--c-1) 12px, transparent 12px) 0 0,
+        linear-gradient(to bottom, var(--c-1) 12px, transparent 12px) 0 0,
+        linear-gradient(to left, var(--c-2) 12px, transparent 12px) 100% 0,
+        linear-gradient(to bottom, var(--c-2) 12px, transparent 12px) 100% 0,
+        linear-gradient(to right, var(--c-2) 12px, transparent 12px) 0 100%,
+        linear-gradient(to top, var(--c-2) 12px, transparent 12px) 0 100%,
+        linear-gradient(to left, var(--c-1) 12px, transparent 12px) 100% 100%,
+        linear-gradient(to top, var(--c-1) 12px, transparent 12px) 100% 100%;
+      background-repeat: no-repeat;
+      background-size: 14px 2px, 2px 14px;
+      opacity: 0.65;
+    }
+
+    /* CRT Scanlines */
+    .crt-on .ansi-stage::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(255, 255, 255, 0.03) 0px,
+        rgba(255, 255, 255, 0.03) 1px,
+        transparent 1px,
+        transparent 3px
+      );
+      z-index: 3;
+    }
+
+    /* Sweeping phosphor scan beam */
+    .scan-beam {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 28px;
+      background: linear-gradient(
+        to bottom,
+        transparent,
+        color-mix(in srgb, var(--c-1) 11%, transparent),
+        transparent
+      );
+      pointer-events: none;
+      z-index: 2;
+      animation: beam-sweep 5.5s linear infinite;
+    }
+
+    .crt-off .scan-beam {
+      display: none;
+    }
+
+    @keyframes beam-sweep {
+      0% { top: -30px; }
+      100% { top: 110%; }
+    }
+
+    .ansi-scroll {
+      overflow-x: auto;
+      position: relative;
+      z-index: 1;
+    }
+
+    .ansi-art {
+      font-size: clamp(0.38rem, 1.48vw, 0.88rem);
+      line-height: 1.12;
+      white-space: pre;
+      text-align: center;
+      user-select: none;
+      animation: chroma-pulse 7s infinite;
+    }
+
+    .ch {
+      display: inline;
+      transition: color 0.12s ease, text-shadow 0.12s ease;
+    }
+
+    .ch.glitch {
+      color: var(--c-4) !important;
+      text-shadow: -2px 0 var(--c-2), 2px 0 var(--c-1) !important;
+    }
+
+    .hi { color: var(--c-hi); text-shadow: -1.5px 0 var(--c-2), 1.5px 0 var(--c-1), 0 0 10px color-mix(in srgb, var(--c-1) 45%, transparent); }
+    .cy { color: var(--c-1); text-shadow: 0 0 10px color-mix(in srgb, var(--c-1) 55%, transparent); }
+    .mg { color: var(--c-2); text-shadow: 0 0 10px color-mix(in srgb, var(--c-2) 55%, transparent); }
+    .vl { color: var(--c-3); text-shadow: 0 0 9px color-mix(in srgb, var(--c-3) 50%, transparent); }
+    .ac { color: var(--c-4); text-shadow: 0 0 8px color-mix(in srgb, var(--c-4) 55%, transparent); }
+    .dm { color: var(--c-dim); }
+
+    @keyframes chroma-pulse {
+      0%, 91%, 100% { transform: translate(0, 0); filter: none; }
+      92% { transform: translate(-2px, 0.5px) skewX(-2.5deg); filter: hue-rotate(28deg) brightness(1.15); }
+      94% { transform: translate(2px, -0.5px) skewX(2deg); filter: hue-rotate(-25deg); }
+      95% { transform: translate(0, 0); filter: none; }
+    }
+
+    .prompt {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      color: var(--muted);
+      font-size: 0.88rem;
+      margin-bottom: 1rem;
+    }
+
+    .prompt strong {
+      color: var(--c-4);
+      font-weight: 600;
+    }
+
+    .cursor {
+      display: inline-block;
+      width: 8px;
+      height: 1em;
+      background: var(--c-1);
+      box-shadow: 0 0 8px var(--c-1);
+      vertical-align: -2px;
+      animation: blink 1s steps(1) infinite;
+    }
+
+    @keyframes blink {
+      0%, 50% { opacity: 1; }
+      51%, 100% { opacity: 0; }
+    }
+
+    .links {
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
+    }
+
+    .link-card {
+      position: relative;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      padding: 1rem 1.25rem;
+      background: rgba(8, 12, 20, 0.9);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--c-dim);
+      border-radius: 6px;
+      color: var(--text);
+      text-decoration: none;
+      overflow: hidden;
+      transition: border-color 0.2s ease, transform 0.18s ease, box-shadow 0.22s ease, background 0.2s ease;
+    }
+
+    /* Hover light-sweep sheen */
+    .link-card::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: -100%;
+      width: 60%;
+      height: 100%;
+      background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--c-1) 12%, transparent), transparent);
+      transform: skewX(-20deg);
+      transition: left 0.55s ease;
+      pointer-events: none;
+    }
+
+    .link-card:hover::after {
+      left: 150%;
+    }
+
+    .link-card:hover {
+      border-color: var(--c-1);
+      border-left-color: var(--c-4);
+      background: rgba(12, 18, 30, 0.98);
+      transform: translateX(5px);
+      box-shadow: 0 0 22px color-mix(in srgb, var(--c-1) 20%, transparent);
+    }
+
+    .link-meta {
+      font-size: 0.68rem;
+      color: var(--c-dim);
+      margin-bottom: 0.25rem;
+      letter-spacing: 0.04em;
+    }
+
+    .link-title {
+      font-weight: 600;
+      color: var(--c-1);
+      display: block;
+      margin-bottom: 0.18rem;
+      font-size: 0.96rem;
+    }
+
+    .link-desc {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .card-right {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      flex-shrink: 0;
+    }
+
+    .action-hint {
+      font-size: 0.72rem;
+      color: var(--c-4);
+      opacity: 0;
+      transform: translateX(-6px);
+      transition: all 0.2s ease;
+    }
+
+    .link-card:hover .action-hint {
+      opacity: 1;
+      transform: translateX(0);
+    }
+
+    .badge {
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 0.25rem 0.6rem;
+      border-radius: 4px;
+      border: 1px solid color-mix(in srgb, var(--c-2) 55%, var(--border));
+      color: var(--c-2);
+      background: color-mix(in srgb, var(--c-2) 8%, transparent);
+      white-space: nowrap;
+    }
+
+    /* BBS Status Footer */
+    .statusbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      padding: 0.6rem 1.25rem;
+      background: rgba(6, 9, 15, 0.95);
+      border-top: 1px solid var(--border);
+      font-size: 0.7rem;
+      color: var(--muted);
+    }
+
+    .status-dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--c-4);
+      box-shadow: 0 0 8px var(--c-4);
+      margin-right: 0.4rem;
+      vertical-align: middle;
+    }
+
+    @media (max-width: 540px) {
+      .content { padding: 1.2rem 1rem; }
+      .action-hint { display: none; }
+      .link-meta { display: none; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .ansi-art, .scan-beam, .terminal::before, .cursor { animation: none !important; }
+    }
+  </style>
+</head>
+<body class="crt-on">
+  <canvas id="bg-canvas" aria-hidden="true"></canvas>
+
+  <main class="terminal">
+    <div class="titlebar">
+      <div class="title-left">
+        <div class="dot red"></div>
+        <div class="dot yellow"></div>
+        <div class="dot green"></div>
+        <span class="title-path">frawer@github.io:~/chronos_2027</span>
+      </div>
+      <div class="controls">
+        <button class="ctrl-btn" id="btn-theme" title="Switch phosphor palette">PALETTE: CYBER</button>
+        <button class="ctrl-btn" id="btn-crt" title="Toggle CRT scanlines">CRT: ON</button>
+        <button class="ctrl-btn" id="btn-replay" title="Replay ANSI decode">REPLAY</button>
+      </div>
+    </div>
+
+    <div class="content">
+      <div class="ansi-stage" id="ansi-stage" title="Move cursor across the ANSI art to glitch it">
+        <div class="scan-beam"></div>
+        <div class="ansi-scroll">
+<pre class="ansi-art" id="ansi-art" aria-label="Frawer Experimental ANSI Art"><span class="dm">  ◢◤ ░▒▓▀▀▀    </span><span class="ac">░</span><span class="dm">   </span><span class="mg">▄▀</span><span class="dm">        </span><span class="cy">░▒▓</span><span class="dm">        </span><span class="mg">▀▄</span><span class="dm">   </span><span class="ac">░</span><span class="dm">    ▀▀▀▓▒░ ◥◣</span>
+<span class="ac">░</span> <span class="dm">╱</span> <span class="hi">▄██████▀</span> <span class="hi">▄█████▄ </span>   <span class="hi">▄███▄</span>   <span class="hi">██▄</span>     <span class="hi">▄██</span> <span class="hi">▄██████▀</span> <span class="hi">▄█████▄ </span> <span class="dm">╲</span> <span class="vl">▒</span>
+<span class="cy">▒</span> <span class="vl">▓</span> <span class="cy">██</span><span class="vl">▓</span><span class="mg">▀▀░░ </span> <span class="cy">██</span><span class="vl">▓</span>  <span class="cy">▀██</span>  <span class="cy">▄██▀██▄</span>  <span class="cy">██</span><span class="vl">▓</span>  <span class="ac">▄</span>  <span class="vl">▓</span><span class="cy">██</span> <span class="cy">██</span><span class="vl">▓</span><span class="mg">▀▀░░ </span> <span class="cy">██</span><span class="vl">▓</span>  <span class="cy">▀██</span> <span class="vl">▓</span> <span class="mg">▓</span>
+<span class="vl">▓</span> <span class="hi">█</span> <span class="cy">█████</span><span class="mg">▓▒ </span> <span class="cy">█████</span><span class="mg">▓▀ </span> <span class="cy">▄██</span><span class="vl">▓</span><span class="ac">░</span><span class="vl">▓</span><span class="cy">██▄</span> <span class="cy">██</span><span class="mg">▒</span> <span class="hi">▄█▄</span> <span class="mg">▒</span><span class="cy">██</span> <span class="cy">█████</span><span class="mg">▓  </span> <span class="cy">█████</span><span class="mg">▓▀ </span> <span class="hi">█</span> <span class="hi">█</span>
+<span class="mg">▒</span> <span class="mg">▓</span> <span class="vl">██</span><span class="mg">▒     </span> <span class="vl">██</span><span class="mg">▒</span> <span class="vl">▀██▄</span> <span class="hi">█████████</span> <span class="vl">██</span><span class="ac">░</span><span class="cy">██▀██</span><span class="ac">░</span><span class="vl">██</span> <span class="vl">██</span><span class="mg">▒     </span> <span class="vl">██</span><span class="mg">▒</span> <span class="vl">▀██▄</span> <span class="mg">▓</span> <span class="mg">▓</span>
+<span class="ac">░</span> <span class="dm">╲</span> <span class="mg">██</span><span class="ac">░     </span> <span class="mg">██</span><span class="ac">░</span>  <span class="ac">░</span><span class="mg">██</span> <span class="mg">██▒   ▒██</span> <span class="mg">▀███▀ ▀███▀</span> <span class="mg">██</span><span class="vl">▓</span><span class="cy">▄▄░░ </span> <span class="mg">██</span><span class="ac">░</span>  <span class="ac">░</span><span class="mg">██</span> <span class="dm">╱</span> <span class="vl">▒</span>
+    <span class="dm">▀</span><span class="ac">░      </span> <span class="dm">▀</span><span class="ac">░</span>    <span class="ac">░</span><span class="dm">▀</span> <span class="dm">▀</span><span class="ac">░</span>     <span class="ac">░</span><span class="dm">▀</span>  <span class="ac">░░     ░░</span>  <span class="mg">▀██████▄</span> <span class="dm">▀</span><span class="ac">░</span>    <span class="ac">░</span><span class="dm">▀</span>   <span class="ac">░</span>
+<span class="dm">  ◥◣ ▓▒░▄▄▄ ──┼── </span><span class="cy">[</span> <span class="ac">FRAWER</span> <span class="mg">//</span> <span class="hi">CHRONOS_2027</span> <span class="cy">]</span><span class="dm"> ──┼── ▄▄▄░▒▓ ◢◤</span></pre>
+        </div>
+      </div>
+
+      <div class="prompt">
+        <strong>frawer@chronos_2027</strong>:~$ <span>ls -la ./releases</span><span class="cursor"></span>
+      </div>
+
+      <nav class="links">
+        <a class="link-card" href="https://frankwer.github.io/chronos_2027/chronos_2027_release.html">
+          <div>
+            <div class="link-meta">-rwxr-xr-x  1 frawer  pages  RELEASE_DOC</div>
+            <span class="link-title">Chronos 2027 — Release Page</span>
+            <span class="link-desc">chronos_2027_release.html</span>
+          </div>
+          <div class="card-right">
+            <span class="action-hint">OPEN &raquo;</span>
+            <span class="badge">HTML</span>
+          </div>
+        </a>
+
+        <a class="link-card" href="http://frankwer.github.io/chronos_2027/chronos_2027_dist.zip">
+          <div>
+            <div class="link-meta">-rw-r--r--  1 frawer  pages  DIST_ARCHIVE</div>
+            <span class="link-title">Chronos 2027 — Distribution Archive</span>
+            <span class="link-desc">chronos_2027_dist.zip</span>
+          </div>
+          <div class="card-right">
+            <span class="action-hint">FETCH &raquo;</span>
+            <span class="badge">ZIP</span>
+          </div>
+        </a>
+      </nav>
+    </div>
+
+    <footer class="statusbar">
+      <div><span class="status-dot"></span>NODE: FRANKWER.GITHUB.IO // 57600 BAUD</div>
+      <div id="clock">--:--:-- UTC</div>
+    </footer>
+  </main>
+
+  <script>
+    (() => {
+      /* 1. Wrap ANSI glyphs for wave-decode + mouse glitching */
+      const ansiEl = document.getElementById("ansi-art");
+      const glyphs = "░▒▓█▀▄▌▐╱╲╳◈◇#$%*";
+      const chars = [];
+
+      const lines = ansiEl.innerHTML.split("\n");
+      ansiEl.innerHTML = lines.map((line, row) => {
+        const temp = document.createElement("div");
+        temp.innerHTML = line;
+        let col = 0;
+        let out = "";
+        temp.childNodes.forEach(node => {
+          const text = node.textContent;
+          const cls = node.nodeType === 1 ? node.className : "";
+          for (const ch of text) {
+            if (ch === " ") {
+              out += " ";
+            } else {
+              const idx = chars.length;
+              chars.push({ orig: ch, row, col });
+              out += `<span class="ch ${cls}" data-i="${idx}">${ch}</span>`;
+            }
+            col++;
+          }
+        });
+        return out;
+      }).join("\n");
+
+      const charEls = Array.from(ansiEl.querySelectorAll(".ch"));
+
+      function runDecodeWave() {
+        charEls.forEach((el, idx) => {
+          const { orig, row, col } = chars[idx];
+          const delay = col * 10 + row * 35;
+          let ticks = 4 + Math.floor(Math.random() * 5);
+          el.textContent = glyphs[Math.floor(Math.random() * glyphs.length)];
+          el.classList.add("glitch");
+
+          setTimeout(() => {
+            const iv = setInterval(() => {
+              if (--ticks <= 0) {
+                clearInterval(iv);
+                el.textContent = orig;
+                el.classList.remove("glitch");
+              } else {
+                el.textContent = glyphs[Math.floor(Math.random() * glyphs.length)];
+              }
+            }, 35);
+          }, delay);
+        });
+      }
+
+      function glitchChar(el) {
+        if (!el || !el.classList.contains("ch") || el.dataset.busy) return;
+        const orig = chars[+el.dataset.i].orig;
+        el.dataset.busy = "1";
+        el.classList.add("glitch");
+        let n = 4;
+        const iv = setInterval(() => {
+          if (--n <= 0) {
+            clearInterval(iv);
+            el.textContent = orig;
+            el.classList.remove("glitch");
+            delete el.dataset.busy;
+          } else {
+            el.textContent = glyphs[Math.floor(Math.random() * glyphs.length)];
+          }
+        }, 45);
+      }
+
+      ansiEl.addEventListener("mouseover", (e) => {
+        const t = e.target;
+        if (t.classList.contains("ch")) {
+          glitchChar(t);
+          glitchChar(t.previousElementSibling);
+          glitchChar(t.nextElementSibling);
+        }
+      });
+
+      runDecodeWave();
+
+      /* 2. Titlebar controls (Theme / CRT / Replay) */
+      const themes = [
+        { id: "", label: "CYBER" },
+        { id: "matrix", label: "MATRIX" },
+        { id: "amber", label: "AMBER" },
+        { id: "crimson", label: "CRIMSON" }
+      ];
+      let themeIdx = 0;
+
+      const btnTheme = document.getElementById("btn-theme");
+      const btnCrt = document.getElementById("btn-crt");
+      const btnReplay = document.getElementById("btn-replay");
+
+      btnTheme.addEventListener("click", () => {
+        themeIdx = (themeIdx + 1) % themes.length;
+        const t = themes[themeIdx];
+        if (t.id) document.documentElement.setAttribute("data-theme", t.id);
+        else document.documentElement.removeAttribute("data-theme");
+        btnTheme.textContent = `PALETTE: ${t.label}`;
+      });
+
+      btnCrt.addEventListener("click", () => {
+        const on = document.body.classList.toggle("crt-on");
+        document.body.classList.toggle("crt-off", !on);
+        btnCrt.textContent = `CRT: ${on ? "ON" : "OFF"}`;
+      });
+
+      btnReplay.addEventListener("click", runDecodeWave);
+
+      /* 3. Live UTC clock */
+      const clockEl = document.getElementById("clock");
+      function updateClock() {
+        const now = new Date();
+        clockEl.textContent = now.toISOString().slice(11, 19) + " UTC";
+      }
+      updateClock();
+      setInterval(updateClock, 1000);
+
+      /* 4. Perspective synth-grid & floating phosphor particles */
+      const canvas = document.getElementById("bg-canvas");
+      const ctx = canvas.getContext("2d");
+      let w, h, offset = 0;
+      const particles = Array.from({ length: 42 }, () => ({
+        x: Math.random(),
+        y: Math.random(),
+        s: 0.6 + Math.random() * 1.4,
+        v: 0.0003 + Math.random() * 0.0008
+      }));
+
+      function resize() {
+        w = canvas.width = window.innerWidth;
+        h = canvas.height = window.innerHeight;
+      }
+      window.addEventListener("resize", resize);
+      resize();
+
+      function draw() {
+        ctx.clearRect(0, 0, w, h);
+        const styles = getComputedStyle(document.documentElement);
+        const gridColor = styles.getPropertyValue("--grid-color").trim() || "rgba(0,240,255,0.14)";
+        const accent = styles.getPropertyValue("--c-1").trim() || "#00f0ff";
+
+        // Horizon perspective grid
+        const horizon = h * 0.58;
+        ctx.strokeStyle = gridColor;
+        ctx.lineWidth = 1;
+
+        // Vertical perspective rays
+        const cols = 18;
+        for (let i = -cols; i <= cols; i++) {
+          const xTop = w / 2 + i * (w / 14);
+          const xBot = w / 2 + i * (w / 3.2);
+          ctx.beginPath();
+          ctx.moveTo(xTop, horizon);
+          ctx.lineTo(xBot, h);
+          ctx.stroke();
+        }
+
+        // Moving horizontal lines
+        offset = (offset + 0.006) % 1;
+        for (let i = 0; i < 12; i++) {
+          const t = (i + offset) / 12;
+          const y = horizon + Math.pow(t, 2.2) * (h - horizon);
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(w, y);
+          ctx.stroke();
+        }
+
+        // Subtle floating embers
+        ctx.fillStyle = accent;
+        particles.forEach(p => {
+          p.y -= p.v;
+          if (p.y < 0) { p.y = 1; p.x = Math.random(); }
+          ctx.globalAlpha = 0.28;
+          ctx.fillRect(p.x * w, p.y * h, p.s, p.s);
+        });
+        ctx.globalAlpha = 1;
+
+        requestAnimationFrame(draw);
+      }
+      draw();
+    })();
+  </script>
+</body>
+</html>
